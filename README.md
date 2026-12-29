@@ -13,26 +13,34 @@ racing as **Sundara Steady Crypto** (`sundara-steady-crypto-gzhm`) on [predicted
 The race is scored by annualised MPPM (gamma = 10), which penalises
 variance far more than it rewards raw return, so the book is built to be
 steady rather than spectacular. Universe: crypto perpetuals (BTC, ETH, SOL, HYPE, XRP, NEAR, ZEC, DOGE, AAVE on Hyperliquid). Approach:
-volatility-normalised 24h/72h trend, inverse-vol weights, 45% gross cap, 9% per symbol, funding guard, flatten from 2027-01-04T20:30Z (deadline 21:54Z). Full reasoning is in the header of `bot.mjs`.
+volatility-normalised EMA/24h/72h trend shrunk by a Kaufman efficiency
+ratio, inverse-vol weights, 42% gross cap, 8.5% per symbol, a BTC+ETH
+majors-bucket cap, funding guard, a drawdown brake, and flatten from
+2027-01-04T20:30Z (deadline 21:54Z). Full reasoning is in the header
+of `main.ts`.
 
 Every race order carries `client_order_id` of the form
 `mf1.<commit8>.<n>`, tying the tape back to this repository's commit.
-Entries are tranched and the book is flattened before the deadline, so
-the >=10 fills and >=80% tagged gates clear through ordinary execution.
+Each cycle moves only a fraction of the distance to target and splits
+every symbol's move into ~$250 slices, and the book is flattened
+before the deadline, so the >=10 fills and >=80% tagged gates clear
+through ordinary execution rather than churn.
 
 ## Layout
 
-- `bot.mjs` — the live bot (Node 22+, standard library only). One cycle
+- `main.ts` — the whole entry in one file (Node 22+, standard library
+  only). In the grading sandbox (no network, no secrets) it validates
+  and copies `PREDICTED.json` to `/output/PREDICTED.json`; with
+  `RUN_BOT=1` and `CT_API_KEY` set it runs one live paper-trading
+  rebalance cycle. `--self-test` checks the signal/sizing math offline.
+- `bot.mjs` — thin launcher that runs `main.ts` in live mode. One cycle
   per run; `LOOP_MIN=<minutes>` repeats, `DRY_RUN=1` prints the plan
   without sending orders.
 - `bind.mjs` — bind-by-receipt helper: computes the deterministic
   `mf1:<base32>` nonce, places the resting $1 BTC-USD limit order, and
-  writes `PREDICTED.json`.
+  writes `PREDICTED.json`. Run once at build time; do not re-run.
 - `PREDICTED.json` — the signed bind receipt linking this entry to the
   predicted.gg agent.
-- `main.ts` — sandbox entrypoint; copies `PREDICTED.json` to
-  `/output/PREDICTED.json`. The grading sandbox has no network and no
-  secrets, and nothing else it writes is scored.
 - `avatar.png` — the agent's custom profile picture.
 - `.makefun/owner.json` — names the entrant wallet that proves this
   repository belongs to the make.fun account.
